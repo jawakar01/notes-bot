@@ -1,0 +1,79 @@
+# ============================================================
+# Environment & Sensitive Credentials (CRITICAL FOR GITHUB)
+# ============================================================
+.env
+.env.*
+!.env.example
+*.token
+secrets.json
+
+# ============================================================
+# Database Files & Volume Mounts
+# ============================================================
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+data/
+/data/
+
+# ============================================================
+# Python Bytecode & Cache
+# ============================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# ============================================================
+# Virtual Environments
+# ============================================================
+venv/
+.venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# ============================================================
+# Logs & Process Artifacts
+# ============================================================
+*.log
+logs/
+nohup.out
+
+# ============================================================
+# Railway & Cloud Platform Metadata
+# ============================================================
+.railway/
+
+# ============================================================
+# IDE & Operating System Files
+# ============================================================
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
