@@ -10,20 +10,14 @@ from dotenv import load_dotenv
 
 from database import Database
 
-# ---------------------------------------------------------
-# Logging Configuration
-# ---------------------------------------------------------
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",
-    handlers=[logging.StreamHandler(sys.stdout)]
+    handlers=[logging.StreamHandler(sys.stdout)],
 )
 logger = logging.getLogger("discord_bot")
 
-# ---------------------------------------------------------
-# Environment & Setup
-# ---------------------------------------------------------
 load_dotenv()
 
 TOKEN = os.getenv("DISCORD_TOKEN") or os.getenv("DISCORD_BOT_TOKEN")
@@ -36,20 +30,12 @@ if not TOKEN:
     )
     sys.exit(1)
 
-# Initialize database manager
 db = Database()
 
-# ---------------------------------------------------------
-# Bot Initialization
-# ---------------------------------------------------------
 intents = discord.Intents.default()
 intents.message_content = True
 
-bot = commands.Bot(
-    command_prefix=COMMAND_PREFIX,
-    intents=intents,
-    help_command=None  # Custom help command implemented below
-)
+bot = commands.Bot(command_prefix=COMMAND_PREFIX, intents=intents, help_command=None)
 
 
 def is_valid_url(url: str) -> bool:
@@ -61,9 +47,6 @@ def is_valid_url(url: str) -> bool:
         return False
 
 
-# ---------------------------------------------------------
-# Bot Lifecycle Hooks
-# ---------------------------------------------------------
 @bot.event
 async def setup_hook():
     """Called before the bot starts processing events to set up async resources."""
@@ -89,10 +72,8 @@ async def on_ready():
     logger.info("Ready to receive commands!")
     logger.info("=" * 50)
 
-    # Set activity
     activity = discord.Activity(
-        type=discord.ActivityType.listening,
-        name=f"{COMMAND_PREFIX}notes | {COMMAND_PREFIX}help"
+        type=discord.ActivityType.listening, name=f"{COMMAND_PREFIX}notes | {COMMAND_PREFIX}help"
     )
     await bot.change_presence(activity=activity)
 
@@ -104,9 +85,6 @@ async def on_close():
     await db.close()
 
 
-# ---------------------------------------------------------
-# Core Commands
-# ---------------------------------------------------------
 @bot.command(name="notes", aliases=["note", "getnotes", "getnote"])
 async def cmd_notes(ctx: commands.Context, subject_code: Optional[str] = None):
     """
@@ -122,7 +100,7 @@ async def cmd_notes(ctx: commands.Context, subject_code: Optional[str] = None):
                 f"**Example:** `{COMMAND_PREFIX}notes DE`\n\n"
                 f"Use `{COMMAND_PREFIX}listnotes` to see all available subjects."
             ),
-            color=discord.Color.gold()
+            color=discord.Color.gold(),
         )
         await ctx.send(embed=embed)
         return
@@ -140,7 +118,7 @@ async def cmd_notes(ctx: commands.Context, subject_code: Optional[str] = None):
                 f"• Check your spelling or use `{COMMAND_PREFIX}listnotes` to see available subjects.\n"
                 f"• Ask a server Administrator to add them using `{COMMAND_PREFIX}addsubject`."
             ),
-            color=discord.Color.red()
+            color=discord.Color.red(),
         )
         await ctx.send(embed=embed)
         return
@@ -152,7 +130,7 @@ async def cmd_notes(ctx: commands.Context, subject_code: Optional[str] = None):
             f"🔗 **[Click here to open Google Drive]({note['link']})**\n\n"
             f"```\n{note['link']}\n```"
         ),
-        color=discord.Color.blue()
+        color=discord.Color.blue(),
     )
     embed.set_footer(text=f"Requested by {ctx.author.display_name}")
     await ctx.send(embed=embed)
@@ -169,7 +147,6 @@ async def cmd_addsubject(ctx: commands.Context, subject_code: str, link: str):
     subject_code = subject_code.strip().upper()
     link = link.strip()
 
-    # URL Validation
     if not is_valid_url(link):
         embed = discord.Embed(
             title="⚠️ Invalid Link",
@@ -178,18 +155,14 @@ async def cmd_addsubject(ctx: commands.Context, subject_code: str, link: str):
                 f"Please ensure it starts with `http://` or `https://`.\n\n"
                 f"**Example:**\n`{COMMAND_PREFIX}addsubject {subject_code} https://drive.google.com/...`"
             ),
-            color=discord.Color.gold()
+            color=discord.Color.gold(),
         )
         await ctx.send(embed=embed)
         return
 
     logger.info(f"Admin {ctx.author} adding/updating subject '{subject_code}'")
 
-    is_update = await db.set_note(
-        subject_code=subject_code,
-        link=link,
-        updated_by=str(ctx.author)
-    )
+    is_update = await db.set_note(subject_code=subject_code, link=link, updated_by=str(ctx.author))
 
     action = "Updated" if is_update else "Added"
     color = discord.Color.green()
@@ -201,7 +174,7 @@ async def cmd_addsubject(ctx: commands.Context, subject_code: str, link: str):
             f"**Link:** [Open Link]({link})\n"
             f"**Action:** {'Updated existing subject notes' if is_update else 'Created new subject record'}"
         ),
-        color=color
+        color=color,
     )
     embed.set_footer(text=f"{action} by {ctx.author.display_name}")
     await ctx.send(embed=embed)
@@ -224,7 +197,7 @@ async def cmd_removesubject(ctx: commands.Context, subject_code: str):
         embed = discord.Embed(
             title="🗑️ Subject Removed",
             description=f"Successfully removed notes for **{subject_code}** from the database.",
-            color=discord.Color.green()
+            color=discord.Color.green(),
         )
         embed.set_footer(text=f"Removed by {ctx.author.display_name}")
         await ctx.send(embed=embed)
@@ -235,7 +208,7 @@ async def cmd_removesubject(ctx: commands.Context, subject_code: str):
                 f"Could not find **{subject_code}** in the database.\n"
                 f"Use `{COMMAND_PREFIX}listnotes` to see all active subjects."
             ),
-            color=discord.Color.red()
+            color=discord.Color.red(),
         )
         await ctx.send(embed=embed)
 
@@ -258,19 +231,18 @@ async def cmd_listnotes(ctx: commands.Context):
                 f"An Administrator can add notes using:\n"
                 f"`{COMMAND_PREFIX}addsubject <subject_code> <google_drive_link>`"
             ),
-            color=discord.Color.orange()
+            color=discord.Color.orange(),
         )
         await ctx.send(embed=embed)
         return
 
-    # Build formatted list
     lines = []
     for item in notes:
         code = item["subject_code"]
         link = item["link"]
         lines.append(f"• **`{code}`** — [View Notes]({link})")
 
-    # Discord embeds have a 4096 char limit on description. Handle pagination/chunking if needed.
+    # Discord rejects embed descriptions over 4096 characters.
     chunks = []
     current_chunk = []
     current_len = 0
@@ -292,14 +264,8 @@ async def cmd_listnotes(ctx: commands.Context):
         if len(chunks) > 1:
             title += f" [Page {idx + 1}/{len(chunks)}]"
 
-        embed = discord.Embed(
-            title=title,
-            description=chunk,
-            color=discord.Color.purple()
-        )
-        embed.set_footer(
-            text=f"Use {COMMAND_PREFIX}notes <subject_code> to get a specific link"
-        )
+        embed = discord.Embed(title=title, description=chunk, color=discord.Color.purple())
+        embed.set_footer(text=f"Use {COMMAND_PREFIX}notes <subject_code> to get a specific link")
         await ctx.send(embed=embed)
 
 
@@ -311,7 +277,7 @@ async def cmd_help(ctx: commands.Context):
     embed = discord.Embed(
         title="📖 Notes Bot - Command Guide",
         description="A Discord bot for distributing Google Drive study notes across subjects.",
-        color=discord.Color.teal()
+        color=discord.Color.teal(),
     )
 
     embed.add_field(
@@ -325,7 +291,7 @@ async def cmd_help(ctx: commands.Context):
             f"**`{COMMAND_PREFIX}help`**\n"
             f"Show this command guide."
         ),
-        inline=False
+        inline=False,
     )
 
     embed.add_field(
@@ -338,25 +304,21 @@ async def cmd_help(ctx: commands.Context):
             f"Delete a subject from the database.\n"
             f"*Example:* `{COMMAND_PREFIX}removesubject DE`"
         ),
-        inline=False
+        inline=False,
     )
 
     embed.set_footer(text=f"Prefix: {COMMAND_PREFIX} | Study Notes Bot")
     await ctx.send(embed=embed)
 
 
-# ---------------------------------------------------------
-# Error Handling
-# ---------------------------------------------------------
 @bot.event
 async def on_command_error(ctx: commands.Context, error: Exception):
     """Centralized error handler for bot commands."""
 
-    # Ignore command not found to avoid spamming chat
+    # Other bots may share the prefix, so stay quiet about commands this one does not know.
     if isinstance(error, commands.CommandNotFound):
         return
 
-    # User lacks required permissions (Administrator)
     if isinstance(error, commands.MissingPermissions):
         embed = discord.Embed(
             title="🚫 Access Denied",
@@ -364,7 +326,7 @@ async def on_command_error(ctx: commands.Context, error: Exception):
                 "You do not have permission to use this command.\n\n"
                 "**Required Permission:** `Administrator`"
             ),
-            color=discord.Color.red()
+            color=discord.Color.red(),
         )
         await ctx.send(embed=embed)
         logger.warning(
@@ -372,7 +334,6 @@ async def on_command_error(ctx: commands.Context, error: Exception):
         )
         return
 
-    # Missing arguments (e.g. !addsubject without link)
     if isinstance(error, commands.MissingRequiredArgument):
         missing_param = error.param.name
         command_name = ctx.command.name if ctx.command else "command"
@@ -395,33 +356,30 @@ async def on_command_error(ctx: commands.Context, error: Exception):
             description=(
                 f"You forgot to provide the **`{missing_param}`** parameter.\n\n"
                 f"**Syntax:** {syntax}\n"
-                + (f"**Example:** {example}\n" if example else "") +
-                f"\nUse `{COMMAND_PREFIX}help` for more information."
+                + (f"**Example:** {example}\n" if example else "")
+                + f"\nUse `{COMMAND_PREFIX}help` for more information."
             ),
-            color=discord.Color.gold()
+            color=discord.Color.gold(),
         )
         await ctx.send(embed=embed)
         return
 
-    # Bad argument
     if isinstance(error, commands.BadArgument):
         embed = discord.Embed(
             title="⚠️ Invalid Argument",
             description=f"One of the provided arguments was invalid: {error}",
-            color=discord.Color.gold()
+            color=discord.Color.gold(),
         )
         await ctx.send(embed=embed)
         return
 
-    # Command ran in Direct Messages when it shouldn't
     if isinstance(error, commands.NoPrivateMessage):
         await ctx.send("❌ This command can only be used inside a Discord server.")
         return
 
-    # Unexpected exceptions
     logger.error(
         f"Unhandled exception while executing '{ctx.message.content}' from {ctx.author}: {error}",
-        exc_info=error
+        exc_info=error,
     )
     embed = discord.Embed(
         title="💥 Internal Error",
@@ -429,14 +387,11 @@ async def on_command_error(ctx: commands.Context, error: Exception):
             "An unexpected error occurred while executing this command. "
             "The error has been logged."
         ),
-        color=discord.Color.dark_red()
+        color=discord.Color.dark_red(),
     )
     await ctx.send(embed=embed)
 
 
-# ---------------------------------------------------------
-# Main Execution Entry Point
-# ---------------------------------------------------------
 if __name__ == "__main__":
     logger.info("Starting Discord Notes Bot...")
     bot.run(TOKEN)
