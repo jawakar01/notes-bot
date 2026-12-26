@@ -5,16 +5,16 @@ from datetime import datetime
 
 logger = logging.getLogger("discord_bot.database")
 
-# Try importing asyncpg for PostgreSQL support
 try:
     import asyncpg
+
     HAS_ASYNCPG = True
 except ImportError:
     HAS_ASYNCPG = False
 
-# Try importing aiosqlite for SQLite support
 try:
     import aiosqlite
+
     HAS_AIOSQLITE = True
 except ImportError:
     HAS_AIOSQLITE = False
@@ -22,9 +22,7 @@ except ImportError:
 
 class Database:
     """
-    Unified database manager supporting both PostgreSQL (via asyncpg)
-    and SQLite (via aiosqlite). Automatically selects PostgreSQL if
-    DATABASE_URL is provided, otherwise falls back to SQLite.
+    Stores subject links in PostgreSQL when DATABASE_URL is set, otherwise in SQLite.
     """
 
     def __init__(self):
@@ -37,10 +35,10 @@ class Database:
     async def initialize(self) -> None:
         """Initializes database connection and creates required schema."""
         if self.db_url:
-            # Fix Railway postgres URL format if needed (postgres:// -> postgresql://)
+            # Some hosts still hand out the older postgres:// scheme.
             normalized_url = self.db_url
             if normalized_url.startswith("postgres://"):
-                normalized_url = "postgresql://" + normalized_url[len("postgres://"):]
+                normalized_url = "postgresql://" + normalized_url[len("postgres://") :]
 
             if not HAS_ASYNCPG:
                 raise RuntimeError(
@@ -69,7 +67,6 @@ class Database:
                     "Please install aiosqlite or check requirements.txt."
                 )
 
-            # Ensure directory for SQLite exists if specified (e.g., /data/notes.db)
             db_dir = os.path.dirname(self.sqlite_path)
             if db_dir:
                 os.makedirs(db_dir, exist_ok=True)
@@ -100,20 +97,20 @@ class Database:
             async with self.pg_pool.acquire() as conn:
                 row = await conn.fetchrow(
                     "SELECT subject_code, link, updated_by, updated_at FROM notes WHERE UPPER(subject_code) = UPPER($1);",
-                    clean_code
+                    clean_code,
                 )
                 if row:
                     return {
                         "subject_code": row["subject_code"],
                         "link": row["link"],
                         "updated_by": row["updated_by"],
-                        "updated_at": row["updated_at"]
+                        "updated_at": row["updated_at"],
                     }
                 return None
         else:
             async with self.sqlite_conn.execute(
                 "SELECT subject_code, link, updated_by, updated_at FROM notes WHERE UPPER(subject_code) = UPPER(?);",
-                (clean_code,)
+                (clean_code,),
             ) as cursor:
                 row = await cursor.fetchone()
                 if row:
@@ -121,7 +118,7 @@ class Database:
                         "subject_code": row["subject_code"],
                         "link": row["link"],
                         "updated_by": row["updated_by"],
-                        "updated_at": row["updated_at"]
+                        "updated_at": row["updated_at"],
                     }
                 return None
 
@@ -139,7 +136,8 @@ class Database:
 
         if self.is_postgres:
             async with self.pg_pool.acquire() as conn:
-                await conn.execute("""
+                await conn.execute(
+                    """
                     INSERT INTO notes (subject_code, link, updated_by, updated_at)
                     VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
                     ON CONFLICT (subject_code)
@@ -147,9 +145,14 @@ class Database:
                         link = EXCLUDED.link,
                         updated_by = EXCLUDED.updated_by,
                         updated_at = CURRENT_TIMESTAMP;
-                """, clean_code, clean_link, clean_author)
+                """,
+                    clean_code,
+                    clean_link,
+                    clean_author,
+                )
         else:
-            await self.sqlite_conn.execute("""
+            await self.sqlite_conn.execute(
+                """
                 INSERT INTO notes (subject_code, link, updated_by, updated_at)
                 VALUES (?, ?, ?, CURRENT_TIMESTAMP)
                 ON CONFLICT (subject_code)
@@ -157,7 +160,9 @@ class Database:
                     link = excluded.link,
                     updated_by = excluded.updated_by,
                     updated_at = CURRENT_TIMESTAMP;
-            """, (clean_code, clean_link, clean_author))
+            """,
+                (clean_code, clean_link, clean_author),
+            )
             await self.sqlite_conn.commit()
 
         return is_update
@@ -172,19 +177,17 @@ class Database:
         if self.is_postgres:
             async with self.pg_pool.acquire() as conn:
                 result = await conn.execute(
-                    "DELETE FROM notes WHERE UPPER(subject_code) = UPPER($1);",
-                    clean_code
+                    "DELETE FROM notes WHERE UPPER(subject_code) = UPPER($1);", clean_code
                 )
-                # result string like 'DELETE 1' or 'DELETE 0'
                 try:
+                    # asyncpg returns the command tag, such as 'DELETE 1'.
                     deleted_count = int(result.split()[-1])
                     return deleted_count > 0
                 except (ValueError, IndexError):
                     return False
         else:
             cursor = await self.sqlite_conn.execute(
-                "DELETE FROM notes WHERE UPPER(subject_code) = UPPER(?);",
-                (clean_code,)
+                "DELETE FROM notes WHERE UPPER(subject_code) = UPPER(?);", (clean_code,)
             )
             await self.sqlite_conn.commit()
             return cursor.rowcount > 0
@@ -203,7 +206,7 @@ class Database:
                         "subject_code": r["subject_code"],
                         "link": r["link"],
                         "updated_by": r["updated_by"],
-                        "updated_at": r["updated_at"]
+                        "updated_at": r["updated_at"],
                     }
                     for r in rows
                 ]
@@ -217,7 +220,7 @@ class Database:
                         "subject_code": r["subject_code"],
                         "link": r["link"],
                         "updated_by": r["updated_by"],
-                        "updated_at": r["updated_at"]
+                        "updated_at": r["updated_at"],
                     }
                     for r in rows
                 ]
